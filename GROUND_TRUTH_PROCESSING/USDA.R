@@ -51,7 +51,7 @@ library(sf)
 
 library(sf)
 
-new <- dplyr::select(new, attack_period, attack_year, name, geometry)
+new <- dplyr::select(new, ele, attack_period, attack_year, name, geometry)
 
 # Convert to sf object (if not already)
 damage_points_sf <- new %>%
