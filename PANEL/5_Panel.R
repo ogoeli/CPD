@@ -121,70 +121,7 @@ df <- data_11
 str(df)
 df$year_month <- as.Date(paste0(df$year_month, "-01"))
 str(df)
-#---------------------------------------------------------------CPD algorithm
-#loop through each pixel time series and detect change point by 3 different algorithms
-# Assuming 'geometry' identifies the location, filter by the first value of 'geometry'
-df_2 <- df[df$.geo == df$.geo[1], ]
 
-#Convert the extracted date to Date class in R
-df_2$year_month <- as.Date(df_2$year_month, format = "%Y%m")
-
-
-
-############# DBEST MODEL ###################
-
-time_series <- ts(df_2$CCCI, start=c(2019, 1), end = c(2024, 12), frequency = 12)  # assuming monthly data from 2021
-
-# Interpolate missing values
-time_series_imputed <- na.approx(time_series)
-
-
-
-DBEST.bettle <- DBEST(data=time_series_imputed, data.type="cyclical", 
-                      algorithm="change detection", 
-                      breakpoints.no=3, first.level.shift=0.1, 
-                      second.level.shift=0.2, duration=148, 
-                      distance.threshold="default", alpha=0.05, plot="off")
-
-print(DBEST.bettle)
-str(DBEST.bettle)
-plot(DBEST.bettle)
-# Convert your time series to a data frame
-df <- data.frame(
-  Time = time(DBEST.bettle$Data),
-  CCCI = as.numeric(DBEST.bettle$Data),
-  Fit = as.numeric(DBEST.bettle$Fit)
-)
-
-# Extract breakpoints (use Start or End indices)
-breakpoints <- DBEST.bettle$End  # or DBEST.bettle$Start if you prefer
-
-# Plot
-ggplot(df, aes(x = Time, y = CCCI)) +
-  geom_line(color = "forestgreen", size = 1) +
-  geom_line(aes(y = Fit), color = "blue", linetype = "dashed", size = 1) +
-  geom_vline(xintercept = df$Time[breakpoints], linetype = "dashed", color = "red") +
-  labs(
-    title = "Detected Breakpoints in Beetle Time Series Using DBEST",
-    x = "Time (Years)",
-    y = "Canopy Chlorophyll Content Index (CCCI)"
-  ) +
-  theme_minimal(base_size = 13) +
-  theme(
-    panel.border = element_rect(colour = "black", fill = NA, linewidth = 1.5),
-    plot.title = element_text(face = "bold", hjust = 0.5),
-    axis.title = element_text(face = "bold"),
-    axis.text = element_text(face="bold", color = "black")
-  ) +  
-  annotate(
-    "text", x = min(df$Time)+0, y = max(df$CCCI)*1.2,
-    label = "Green: CCCI (Observed)\nBlue dashed: DBEST Fit\nRed dashed: Change points",
-    hjust = 0, vjust = 1, size = 3.8, color = "black", face = "bold"
-  ) 
-
-
-
-######################################################
 
 
 ############################### BEAST MODEL ####################################
