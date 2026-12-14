@@ -186,94 +186,229 @@ for (i in seq_along(geo_list)) {
   # Attack period label
   attack_period <- unique(d$attack_period)[1]
   
-  # ----------------------------------------------------------
-  # CREATE PIXEL-SPECIFIC PLOT
-  # ----------------------------------------------------------
   
-  p <- ggplot(
-    df_precip,
-    aes(
-      x = Month,
-      y = Trend
-    )
-  ) +
+  # ============================================================
+  # 8. LOOP THROUGH EACH PIXEL
+  # ============================================================
+  
+  
+  # ============================================================
+  # 8. LOOP THROUGH EACH PIXEL
+  # ============================================================
+  
+  for (i in seq_along(geo_list)) {
     
-    # Shade this pixel's attack period
-    geom_rect(
-      data = data.frame(
-        xmin = attack_start,
-        xmax = attack_end,
-        ymin = -Inf,
-        ymax = Inf
-      ),
-      aes(
-        xmin = xmin,
-        xmax = xmax,
-        ymin = ymin,
-        ymax = ymax
-      ),
-      inherit.aes = FALSE,
-      fill = "lightpink",
-      alpha = 0.30
-    ) +
+    g <- geo_list[i]
     
-    # Precipitation trend
-    geom_line(
-      color = "black",
-      linewidth = 1
-    ) +
+    # Extract current pixel
+    d <- df %>%
+      filter(.geo == g)
     
-    # Attack-period boundaries
-    geom_vline(
-      xintercept = c(
-        attack_start,
-        attack_end
-      ),
-      linetype = "dashed",
-      color = "red",
-      linewidth = 0.8
-    ) +
+    # ----------------------------------------------------------
+    # Extract pixel-specific attack dates
+    # ----------------------------------------------------------
     
-    # Labels
-    labs(
-      title = paste(
-        "Precipitation Trend - Pixel",
-        i,
-        "|",
-        attack_period, '', attack_end_year
-      ),
-      x = "Time (Years)",
-      y = "Trend in Precipitation (mm)"
-    ) +
+    attack1 <- parse_attack_date(d$period_1)
+    attack2 <- parse_attack_date(d$period_2)
     
-    scale_x_date(
-      date_breaks = "1 year",
-      date_labels = "%Y"
-    ) +
-    
-    theme_minimal(base_size = 13) +
-    
-    theme(
-      panel.border = element_rect(
-        colour = "black",
-        fill = NA,
-        linewidth = 1.2
-      ),
+    # Check attack dates
+    if (is.na(attack1) || is.na(attack2)) {
       
-      plot.title = element_text(
-        face = "bold",
-        hjust = 0.5
-      ),
-      
-      axis.title = element_text(
-        face = "bold"
-      ),
-      
-      axis.text = element_text(
-        face = "bold",
-        color = "black"
+      warning(
+        paste(
+          "Skipping pixel", i,
+          "- invalid attack-period dates."
+        )
       )
+      
+      next
+    }
+    
+    # Chronological dates for shading
+    attack_start <- min(attack1, attack2)
+    attack_end <- max(attack1, attack2)
+    
+    # Extract years
+    attack_start_year <- year(attack_start)
+    attack_end_year <- year(attack_end)
+    
+    # Attack period label
+    attack_period <- unique(d$attack_period)[1]
+    
+    # ----------------------------------------------------------
+    # ATTACK PERIOD SHADING
+    # ----------------------------------------------------------
+    
+    attack_shade <- data.frame(
+      xmin = attack_start,
+      xmax = attack_end,
+      ymin = -Inf,
+      ymax = Inf
     )
+    
+    # ----------------------------------------------------------
+    # CREATE PLOT
+    # ----------------------------------------------------------
+    
+    p <- ggplot(
+      df_precip,
+      aes(x = Month, y = Trend)
+    ) +
+      
+      # Attack period shading
+      geom_rect(
+        data = attack_shade,
+        aes(
+          xmin = xmin,
+          xmax = xmax,
+          ymin = ymin,
+          ymax = ymax,
+          fill = "Attack period"
+        ),
+        inherit.aes = FALSE,
+        alpha = 0.25
+      ) +
+      
+      # Precipitation trend
+      geom_line(
+        aes(color = "Precipitation trend"),
+        linewidth = 1
+      ) +
+      
+      # Attack 1 boundary
+      geom_vline(
+        xintercept = attack1,
+        color = "red",
+        linetype = "dashed",
+        linewidth = 0.9
+      ) +
+      
+      # Attack 2 boundary
+      geom_vline(
+        xintercept = attack2,
+        color = "red",
+        linetype = "dashed",
+        linewidth = 0.9
+      ) +
+      
+      # Dummy lines for legend
+      geom_vline(
+        aes(
+          xintercept = attack1,
+          color = "Attack boundaries",
+          linetype = "Attack boundaries"
+        ),
+        linewidth = 0.9,
+        show.legend = TRUE
+      ) +
+      
+      # Labels
+      labs(
+        title = paste(
+          "Precipitation Trend - Pixel",
+          i,
+          "|",
+          attack_period,
+          attack_end_year
+        ),
+        x = "Time (Years)",
+        y = "Trend in Precipitation (mm)",
+        fill = "Legend",
+        color = "Legend",
+        linetype = "Legend"
+      ) +
+      
+      # Color legend
+      scale_color_manual(
+        values = c(
+          "Precipitation trend" = "black",
+          "Attack boundaries" = "red"
+        )
+      ) +
+      
+      # Fill legend
+      scale_fill_manual(
+        values = c(
+          "Attack period" = "lightpink"
+        )
+      ) +
+      
+      # Line legend
+      scale_linetype_manual(
+        values = c(
+          "Attack boundaries" = "dashed"
+        )
+      ) +
+      
+      # X-axis
+      scale_x_date(
+        date_breaks = "1 year",
+        date_labels = "%Y"
+      ) +
+      
+      # Theme
+      theme_minimal(base_size = 13) +
+      
+      theme(
+        legend.position = "bottom",
+        legend.title = element_text(face = "bold"),
+        legend.text = element_text(size = 10),
+        legend.box = "horizontal",
+        
+        panel.border = element_rect(
+          colour = "black",
+          fill = NA,
+          linewidth = 1.2
+        ),
+        
+        plot.title = element_text(
+          face = "bold",
+          hjust = 0.5
+        ),
+        
+        axis.title = element_text(
+          face = "bold"
+        ),
+        
+        axis.text = element_text(
+          face = "bold",
+          color = "black"
+        )
+      )
+    
+    # ----------------------------------------------------------
+    # SAVE INDIVIDUAL PIXEL PLOT
+    # ----------------------------------------------------------
+    
+    ggsave(
+      filename = file.path(
+        out_dir,
+        paste0(
+          "Precipitation_Trend_Pixel_",
+          sprintf("%03d", i),
+          ".png"
+        )
+      ),
+      plot = p,
+      width = 10,
+      height = 5,
+      dpi = 300
+    )
+    
+    print(p)
+    
+    message(
+      "Completed pixel ",
+      i,
+      " of ",
+      length(geo_list),
+      " | Attack 1: ",
+      attack1,
+      " | Attack 2: ",
+      attack2
+    )
+    
+  }
   
   # ----------------------------------------------------------
   # SAVE INDIVIDUAL PIXEL PLOT
@@ -302,7 +437,7 @@ for (i in seq_along(geo_list)) {
     " of ",
     length(geo_list),
     " | Attack period: ",
-    attack_start, '',
+    attack_start,
     " to ",
     attack_end, 
   )
@@ -310,3 +445,4 @@ for (i in seq_along(geo_list)) {
 }
 
 # ============================================================
+
